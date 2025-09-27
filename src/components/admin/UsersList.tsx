@@ -6,12 +6,14 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
+  Alert,
   RefreshControl,
 } from 'react-native';
 import { supabase } from '../../lib/supabase';
 import { User, Wallet } from '../../types';
 import { LoadFunds } from './LoadFunds';
 import { UserTransactionHistory } from './UserTransactionHistory';
+import { FlatList } from 'react-native';
 
 interface UserWithWallet extends User {
   wallet?: Wallet;
@@ -24,6 +26,8 @@ export const UsersList: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUser, setSelectedUser] = useState<UserWithWallet | null>(null);
   const [selectedUserForHistory, setSelectedUserForHistory] = useState<UserWithWallet | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
 
   useEffect(() => {
     loadUsers();
@@ -79,6 +83,50 @@ export const UsersList: React.FC = () => {
     }
   };
 
+  const confirmDeleteUser = (user: User) => {
+  // safety guard: don’t allow deleting admin accounts from here
+  if (user.role === 'admin') {
+    Alert.alert('Not allowed', 'Admin accounts cannot be deleted from this screen.');
+    return;
+  }
+
+  Alert.alert(
+    'Delete customer?',
+    `${user.firstName} ${user.lastName}\n${user.mobileNumber}\n\nThis action cannot be undone.`,
+    [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => handleDeleteUser(user.id),
+      },
+    ],
+    { cancelable: true }
+  );
+};
+
+const handleDeleteUser = async (userId: string) => {
+  try {
+    setDeletingId(userId);
+
+    // Delete child records first to avoid FK/constraint issues (order matters)
+    await supabase.from('transactions').delete().eq('userid', userId);
+    await supabase.from('wallets').delete().eq('userid', userId);
+
+    // Finally delete the user
+    const { error } = await supabase.from('users_ms').delete().eq('id', userId);
+    if (error) throw error;
+
+    // Update UI immediately
+    setUsers(prev => prev.filter(u => u.id !== userId));
+  } catch (err: any) {
+    Alert.alert('Delete failed', err?.message ?? 'Unknown error');
+  } finally {
+    setDeletingId(null);
+  }
+};
+
+
   const onRefresh = () => {
     setRefreshing(true);
     loadUsers();
@@ -106,47 +154,69 @@ export const UsersList: React.FC = () => {
           <Text style={styles.loadingText}>Loading customers...</Text>
         </View>
       ) : (
-        <ScrollView
-          style={styles.usersList}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
-        >
-          {users.map((user) => (
-            <View key={user.id} style={styles.userCard}>
-              <View style={styles.userInfo}>
-                <Text style={styles.userName}>
-                  {user.firstName} {user.lastName}
-                </Text>
-                <Text style={styles.userMobile}>{user.mobileNumber}</Text>
-                <Text style={styles.userEmail}>
-                  {user.email || 'No email provided'}
-                </Text>
-                <Text style={styles.userBalance}>
-                  Balance: ₹{user.wallet ? parseFloat(user.wallet.balance).toFixed(2) : '0.00'}
-                </Text>
-                <Text style={styles.userJoined}>
-                  Joined: {new Date(user.createdAt).toLocaleDateString()}
-                </Text>
-              </View>
-              
-              <View style={styles.userActions}>
-                <TouchableOpacity
-                  style={styles.manageButton}
-                  onPress={() => setSelectedUser(user)}
+        <View style={{ height: 400 }}>
+          <FlatList
+            data={users}
+            keyExtractor={(item) => item.id.toString()}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            }
+            nestedScrollEnabled={true}   // ✅ allows scrolling inside a ScrollView
+            scrollEnabled={true}
+            showsVerticalScrollIndicator={true}
+            contentContainerStyle={{ paddingBottom: 20 }}
+            renderItem={({ item: user }) => (
+              <View style={styles.userCard}>
+                <View style={styles.userInfo}>
+                  <Text style={styles.userName}>
+                    {user.firstName} {user.lastName}
+                  </Text>
+                  <Text style={styles.userMobile}>{user.mobileNumber}</Text>
+                  <Text style={styles.userEmail}>
+                    {user.email || 'No email provided'}
+                  </Text>
+                  <Text style={styles.userBalance}>
+                    Balance: ₹
+                    {user.wallet
+                      ? parseFloat(user.wallet.balance + '').toFixed(2)
+                      : '0.00'}
+                  </Text>
+                  <Text style={styles.userJoined}>
+                    Joined: {new Date(user.createdAt).toLocaleDateString()}
+                  </Text>
+                </View>
+
+                <View style={styles.userActions}>
+                  <TouchableOpacity
+                    style={styles.manageButton}
+                    onPress={() => setSelectedUser(user)}
+                  >
+                    <Text style={styles.manageButtonText}>💰 Manage</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.historyButton}
+                    onPress={() => setSelectedUserForHistory(user)}
+                  >
+                    <Text style={styles.historyButtonText}>📊 History</Text>
+                  </TouchableOpacity>
+                    <TouchableOpacity
+                  style={[
+                   styles.deleteButton,
+                    deletingId === user.id && { opacity: 0.6 },
+                  ]}
+                  onPress={() => confirmDeleteUser(user)}
+                  disabled={!!deletingId}
                 >
-                  <Text style={styles.manageButtonText}>💰 Manage</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.historyButton}
-                  onPress={() => setSelectedUserForHistory(user)}
-                >
-                  <Text style={styles.historyButtonText}>📊 History</Text>
-                </TouchableOpacity>
+                  <Text style={styles.deleteButtonText}>🗑 Delete</Text>
+                 </TouchableOpacity>
+                </View>
               </View>
-            </View>
-          ))}
-        </ScrollView>
+            )}
+          />
+        </View>
+
+
+
       )}
 
       {/* Manage Funds Modal */}
@@ -192,6 +262,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#111827',
   },
+  deleteButton: {
+  backgroundColor: '#fee2e2',
+  paddingHorizontal: 12,
+  paddingVertical: 8,
+  borderRadius: 6,
+  minWidth: 80,
+  alignItems: 'center',
+},
+deleteButtonText: {
+  color: '#b91c1c',
+  fontSize: 12,
+  fontWeight: '700',
+},
+
   headerSubtitle: {
     fontSize: 14,
     color: '#6b7280',
@@ -219,7 +303,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   usersList: {
-    maxHeight: 500,
+    maxHeight: 400,
   },
   userCard: {
     flexDirection: 'row',

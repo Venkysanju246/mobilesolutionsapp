@@ -2,15 +2,20 @@
   "cli": { "version": ">= 12.0.0" },
   "build": {
     "production": {
-      "android": { "buildType": "app-bundle" }   
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_NO_NEW_ARCH": "1"
+      }
     },
     "preview": {
-      "android": { "buildType": "apk" }       
-    }
-  },
-  "submit": {
-    "production": {
-      "android": { "track": "internal" }  
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_NO_NEW_ARCH": "1"
+      }
     }
   }
 }

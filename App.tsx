@@ -7,11 +7,19 @@ import { useAuth } from './src/hooks/useAuth';
 import { AuthContainer } from './src/components/auth/AuthContainer';
 import { CustomerDashboard } from './src/components/customer/Dashboard';
 import { AdminDashboard } from './src/components/admin/Dashboard';
+import { SalesMetrics } from './src/components/admin/SalesMetrics'; 
 
 const Stack = createStackNavigator();
 
 const LoadingScreen = () => (
-  <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f9fafb' }}>
+  <View
+    style={{
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: '#f9fafb',
+    }}
+  >
     <ActivityIndicator size="large" color="#2563eb" />
   </View>
 );
@@ -19,7 +27,14 @@ const LoadingScreen = () => (
 export default function App() {
   const { user, authUser, loading, refreshUserData } = useAuth();
 
-  console.log('App render - loading:', loading, 'user:', !!user, 'authUser:', !!authUser);
+  console.log(
+    'App render - loading:',
+    loading,
+    'user:',
+    !!user,
+    'authUser:',
+    !!authUser
+  );
 
   if (loading) {
     return <LoadingScreen />;
@@ -32,12 +47,28 @@ export default function App() {
         {!user || !authUser ? (
           <Stack.Screen name="Auth" component={AuthContainer} />
         ) : authUser.user.role === 'admin' ? (
-          <Stack.Screen name="AdminDashboard">
-            {(props) => <AdminDashboard {...props} authUser={authUser} onUserDataUpdate={refreshUserData} />}
-          </Stack.Screen>
+          <>
+            <Stack.Screen name="AdminDashboard">
+              {(props) => (
+                <AdminDashboard
+                  {...props}
+                  authUser={authUser}
+                  onUserDataUpdate={refreshUserData}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="SalesMetrics" component={SalesMetrics} /> 
+            {/* 👆 new screen only visible in admin branch */}
+          </>
         ) : (
           <Stack.Screen name="CustomerDashboard">
-            {(props) => <CustomerDashboard {...props} authUser={authUser} onUserDataUpdate={refreshUserData} />}
+            {(props) => (
+              <CustomerDashboard
+                {...props}
+                authUser={authUser}
+                onUserDataUpdate={refreshUserData}
+              />
+            )}
           </Stack.Screen>
         )}
       </Stack.Navigator>

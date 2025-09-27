@@ -13,6 +13,9 @@ import { QRScanner } from './QRScanner';
 import { ScanPaymentForm } from './ScanPaymentForm';
 import { TransactionHistory } from './TransactionHistory';
 import { authHelpers, supabase } from '../../lib/supabase';
+import Footer from '../Footer';
+import { CautionModal } from '../common/CautionModal';
+
 
 interface DashboardProps {
   authUser: AuthUser;
@@ -91,12 +94,13 @@ export const CustomerDashboard: React.FC<DashboardProps> = ({ authUser, onUserDa
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Text style={styles.headerTitle}>Welcome, {authUser.user.firstName}</Text>
+          <Text style={styles.headerTitle}>Welcome, {authUser.user.firstName} {authUser.user.lastName}</Text>
         </View>
         <TouchableOpacity onPress={handleSignOut} style={styles.signOutButton}>
           <Text style={styles.signOutText}>Sign Out</Text>
         </TouchableOpacity>
       </View>
+<CautionModal userId={authUser.user.id} />
 
       <ScrollView
         style={styles.content}
@@ -150,6 +154,7 @@ export const CustomerDashboard: React.FC<DashboardProps> = ({ authUser, onUserDa
           qrData={scannedQrData}
         />
       )}
+        <Footer />
     </View>
   );
 };

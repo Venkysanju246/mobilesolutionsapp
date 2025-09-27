@@ -9,48 +9,57 @@ export const useAuth = () => {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
+    console.log("[useAuth] refreshTrigger changed → checking current user...");
     checkCurrentUser();
   }, [refreshTrigger]);
 
   // Listen for auth changes
   useEffect(() => {
     const interval = setInterval(() => {
-      // Only check if not currently loading to avoid race conditions
       if (!loading) {
+        console.log("[useAuth] Interval tick → checking current user...");
         checkCurrentUser();
       }
-    }, 1000); // Check every second for auth changes
+    }, 1000);
 
     return () => clearInterval(interval);
   }, [loading]);
 
   const checkCurrentUser = async () => {
+    console.log("[useAuth] checkCurrentUser() called...");
     try {
       const currentUser = await authHelpers.getCurrentUser();
+      console.log("[useAuth] currentUser from authHelpers:", currentUser);
+
       if (currentUser && currentUser.id !== user?.id) {
+        console.log("[useAuth] New user detected, updating state...");
         setUser(currentUser);
         await loadUserData(currentUser.id);
       } else if (!currentUser && user) {
-        // User logged out
+        console.log("[useAuth] No current user → logging out...");
         setUser(null);
         setAuthUser(null);
       }
     } catch (error) {
-      console.error('Error checking current user:', error);
+      console.error("[useAuth] Error checking current user:", error);
       setUser(null);
       setAuthUser(null);
     } finally {
+      console.log("[useAuth] checkCurrentUser finished → loading false");
       setLoading(false);
     }
   };
 
   const loadUserData = async (userId: string) => {
+    console.log(`[useAuth] loadUserData() for userId: ${userId}`);
     try {
       const { data: userData, error: userError } = await supabase
         .from('users_ms')
         .select('*')
         .eq('id', userId)
         .single();
+
+      console.log("[useAuth] users_ms query result:", { userData, userError });
 
       if (userError) throw userError;
 
@@ -60,9 +69,11 @@ export const useAuth = () => {
         .eq('userid', userId)
         .single();
 
+      console.log("[useAuth] wallets query result:", { walletData, walletError });
+
       if (walletError) throw walletError;
 
-      setAuthUser({
+      const mappedUser: AuthUser = {
         user: {
           id: userData.id,
           firstName: userData.firstname,
@@ -76,10 +87,13 @@ export const useAuth = () => {
           userId: walletData.userid,
           balance: parseFloat(walletData.balance)
         }
-      });
+      };
+
+      console.log("[useAuth] Final mapped AuthUser:", mappedUser);
+      setAuthUser(mappedUser);
+
     } catch (error) {
-      console.error('Error loading user data:', error);
-      // If user data can't be loaded, sign out
+      console.error("[useAuth] Error loading user data:", error);
       await authHelpers.signOut();
       setUser(null);
       setAuthUser(null);
@@ -87,6 +101,7 @@ export const useAuth = () => {
   };
 
   const refreshUserData = () => {
+    console.log("[useAuth] refreshUserData() called");
     if (user) {
       loadUserData(user.id);
     }
